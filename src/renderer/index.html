@@ -1,0 +1,62 @@
+<!--
+----------------------------------------------------------------------
+Copyright 2026 Faris Muhammad
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+----------------------------------------------------------------------
+-->
+
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Markdown2</title>
+
+        <link rel="stylesheet" href="styles/fonts.css">
+        <link rel="stylesheet" href="../../node_modules/katex/dist/katex.min.css">
+        <link rel="stylesheet" href="styles/app.css">
+        <link rel="stylesheet" href="styles/page.css">
+        <link rel="stylesheet" href="styles/print.css">
+    </head>
+    <body>
+        <div class="split-container">
+            <div id="editor-pane"></div>
+
+            <div id="preview-pane">
+                <h1>Live Preview</h1>
+                <p>Start typing on the left...</p>
+            </div>
+        </div>
+
+        <footer id="status-bar">
+            <div class="status-group">
+                <span id="status-words">0 words</span>
+                <span id="status-chars">0 characters</span>
+                <span id="status-cursor">Ln 1, Col 1</span>
+            </div>
+            <div class="status-group">
+                <span id="status-pages">1 page</span>
+                <div class="zoom-controls">
+                    <button id="zoom-out" title="Zoom out (Ctrl+-)">&minus;</button>
+                    <button id="zoom-level" title="Actual size (Ctrl+0)">100%</button>
+                    <button id="zoom-in" title="Zoom in (Ctrl+=)">+</button>
+                    <button id="zoom-fit" title="Fit to width (Ctrl+Alt+0)">Fit</button>
+                </div>
+            </div>
+        </footer>
+
+        <script>window.n_require = require;</script>
+        <script src="../../node_modules/monaco-editor/min/vs/loader.js"></script>
+        <script>n_require(n_require('path').join(__dirname, 'js', 'app.js'));</script>
+    </body>
+</html>

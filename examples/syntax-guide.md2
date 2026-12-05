@@ -1,0 +1,191 @@
+---
+size: A4
+margin-top: 20mm
+margin-right: 20mm
+margin-bottom: 20mm
+margin-left: 20mm
+font-family: "Computer Modern Serif", serif
+font-size: 10pt
+footer-center: Page {n} of {total}
+\R: \mathbb{R}
+---
+
+C# Markdown2 Syntax Guide
+
+::: center
+*Everything below is live. Edit it and watch the preview.*
+:::
+
+## Text
+
+Plain paragraphs are separated by a blank line. Inline styles: **bold**, *italic*, __underline__, ~~strikethrough~~, ==highlight==, `inline code`, H~2~O for subscript and E = mc^2^ for superscript. End a line with a backslash\
+to force a line break. Links look like [this](https://md2.farismuhd.dev), and `\*` escapes a character.
+
+## Headings
+
+Headings use `#` to `######`. Prefix with `C` to centre or `R` to right-align, e.g. `C# Title`.
+
+R### A right-aligned heading
+
+## Lists
+
+- Bullet item
+- Another item
+    - Nested with four spaces
+    - [x] Task done
+    - [ ] Task to do
+
+1. Numbered item
+2. Second item
+
+> Blockquotes start with `>`.
+> > And they can nest.
+
+## Images
+
+`C![alt text](path/to/image.png "Caption"){width=50%}` places a centred figure. Paths are relative to the saved file. Use `<...>` around paths with spaces. Options: `width`, `height`, `align`. You can also paste an image straight from the clipboard (Ctrl+V) or drag one into the editor; it gets saved to an `assets` folder next to your document.
+
+## Tables
+
+| Feature | Syntax | Notes |
+|:--------|:------:|------:|
+| Left | `:---` | default |
+| Centre | `:---:` | |
+| Right | `---:` | 42 |
+: Column alignment comes from the divider row {style="striped"}
+
+The `: Caption {style=...}` line under a table is optional. Styles: `grid`, `striped`.
+
+\newpage
+
+## Charts
+
+::: chart bar
+title: Quarterly results
+labels: Q1, Q2, Q3, Q4
+y-label: Revenue (k$)
+Revenue: 12, 19, 14, 22
+Costs: 8, 11, 9, 13
+:::
+
+Types: `bar`, `line`, `area`, `pie`, `donut`. Every line that is not an option is a data series. Options: `title`, `labels`, `x-label`, `y-label`, `width`, `height`, `min`, `max`, `legend: off`, `stacked: on` (bar), `colors: #hex, #hex`, `caption`.
+
+::: columns
+::: chart line
+title: Visitors
+labels: Mon, Tue, Wed, Thu, Fri
+height: 260
+This week: 120, 180, 150, 210, 260
+Last week: 100, 140, 160, 170, 190
+:::
++++
+::: chart donut
+title: Traffic sources
+labels: Search, Direct, Social
+height: 260
+Share: 55, 30, 15
+:::
+:::
+
+## Function plots
+
+::: plot
+title: Trigonometry
+x: -2pi, 2pi
+y: -2, 2
+f(x) = sin(x)
+g(x) = cos(x)
+h(x) = sin(x) * cos(2x)
+:::
+
+Write functions as `f(x) = ...` or `y = ...`. Supports `+ - * / ^`, implicit multiplication (`2x`, `3sin(x)`), `pi`, `e`, and `sin cos tan asin acos atan sinh cosh tanh sqrt cbrt abs exp ln log log2 floor ceil round sign min max pow`. Options: `x` and `y` ranges, `grid: off`, `samples`, plus the chart options.
+
+\newpage
+
+## Code
+
+```js
+function greet(name) {
+    return `Hello, ${name}!`;
+}
+```
+
+## Callouts
+
+::: note
+Use `::: note`, `::: tip`, `::: warning` or `::: important`. Text after the name becomes the title.
+:::
+
+::: warning Careful
+Callouts can contain any other block.
+:::
+
+## Layout
+
+::: columns 2 1
+Use `::: columns` with `+++` between columns. Numbers after `columns` set the width ratio, so `::: columns 2 1` makes the left column twice as wide.
++++
+::: right
+`::: center`, `::: right` and `::: justify` align everything inside them.
+:::
+:::
+
+---
+
+\newpage
+
+## Maths
+
+Write LaTeX between dollar signs: $e^{i\pi} + 1 = 0$ or $\sum_{k=1}^{n} k = \frac{n(n+1)}{2}$. Use `\$` for a literal dollar sign. Display equations go between `$$` lines; add `{#eq:name}` after the closing `$$` to number and label them:
+
+$$
+\int_{-\infty}^{\infty} e^{-x^2} \, \mathrm{d}x = \sqrt{\pi}
+$$ {#eq:gauss}
+
+LaTeX environments work as they do in LaTeX, including `\label`:
+
+\begin{align}
+\nabla \cdot \mathbf{E} &= \frac{\rho}{\varepsilon_0} \\
+\nabla \cdot \mathbf{B} &= 0
+\label{eq:maxwell}
+\end{align}
+
+Matrices, cases, colours, `\boxed`, `\text` and the rest of KaTeX are supported: $A = \begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}$, $\boxed{x \in \R}$. Define your own commands in the settings block at the top, one per line, like `\R: \mathbb{R}` or `\norm: \left\lVert #1 \right\rVert`. Type `\` inside maths for suggestions; a live preview appears under the cursor while you edit an equation.
+
+## Cross-references
+
+Add a label to anything numbered, then refer to it with `@label`:
+
+- Equations: `$$ ... $$ {#eq:gauss}` gives @eq:gauss, or use `\eqref{eq:gauss}` for \eqref{eq:gauss}
+- Figures: `![...](...){#fig:name}` or `::: chart bar {#fig:name}`
+- Tables: `: Caption {#tbl:name}`
+- Sections: `## Heading {#sec:name}`
+
+Write `-@eq:gauss` for just the number: -@eq:gauss. Numbering words can be changed with `figure-prefix`, `table-prefix`, `equation-prefix` and `section-prefix`. Type `@` for suggestions.
+
+## Footnotes
+
+Inline footnotes look like this^[The text goes at the bottom of the page.]. Longer ones can use a name[^long] and be defined anywhere in the document.
+
+[^long]: Like this one. Footnotes may contain **formatting**, $\text{maths}$ and citations.
+
+## Citations
+
+Put your references in a `::: bibliography` block (BibTeX, usually at the end of the document) so they travel with the file. **Insert > Bibliography from .bib File** copies an existing `.bib` file in for you. You can also point to a file with `bibliography: refs.bib` in the settings.
+
+Cite with `[@key]`, several with `[@a; @b]`, with a page as `[@key, p. 12]`, or in the sentence with `@key`. LaTeX's `\cite{key}` also works. Set `citation-style:` to `apa` (default), `ieee` or `harvard`. The reference list appears where you write `\references`, or at the end of the document. Add `nocite: all` to list every entry, not just the cited ones.
+
+## Paper structure
+
+- `\maketitle` prints the `title`, `subtitle`, `author` (separate several with `;`), `affiliation` and `date` (`today` works) from the settings.
+- `::: abstract` ... `:::` makes an abstract; `keywords:` in the settings are shown under it.
+- `\toc` makes a table of contents with page numbers (`toc-depth`, `toc-title`).
+- `number-sections: true` numbers headings; `number-sections: 2` starts numbering at `##`. Add `{-}` to a heading to skip it.
+
+## Headers and footers
+
+`header-left`, `header-center`, `header-right`, `footer-left`, `footer-center` and `footer-right` accept text with `{n}`, `{total}`, `{title}`, `{author}`, `{date}` and `{section}`. `header-line: on` draws a rule, and `first-page-header: off` / `first-page-footer: off` hide them on page 1. The older `page-numbers: center` still works.
+
+## Pages
+
+Put `\newpage` on its own line to start a new page. The block between the `---` lines at the top configures the document: `size` (A3, A4, A5, B5, Letter, Legal), `orientation: landscape`, `width`, `height`, the four margins, `border-width`, `border-color`, `border-style`, `font-family`, `font-size`, `line-height`, `text-align`, `background`, `color`, plus all of the header, footer, citation and numbering options above. Settings under `PAGE 2:` (indented) only apply to page 2.

@@ -1,0 +1,80 @@
+{
+    "name": "markdown2",
+    "version": "1.0.0",
+    "author": "Faris Muhammad",
+    "description": "A convenient Markdown PDF editor with live preview.",
+    "keywords": ["markdown", "pdf", "editor", "preview", "electron", "HTML", "CSS", "JavaScript"],
+    "license": "Apache-2.0",
+    "homepage": "https://md2.farismuhd.dev",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/farismuhammad17/Markdown2.git"
+    },
+    "bugs": {
+        "url": "https://github.com/farismuhammad17/Markdown2/issues"
+    },
+    "main": "src/main/main.js",
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder --publish never"
+    },
+    "devDependencies": {
+        "electron": "^45.4.1",
+        "electron-builder": "^26.18.0"
+    },
+    "allowScripts": {
+        "electron@45.4.1": true
+    },
+    "build": {
+        "appId": "dev.farismuhd.markdown2",
+        "productName": "Markdown2",
+        "publish": {
+            "provider": "github",
+            "owner": "farismuhammad17",
+            "repo": "Markdown2",
+            "releaseType": "draft"
+        },
+        "files": [
+            "src/**/*",
+            "examples/**/*",
+            "package.json",
+            "fonts/**/*",
+            "assets/**/*"
+        ],
+        "fileAssociations": [
+            {
+                "ext": "md2",
+                "name": "Markdown2 Document",
+                "role": "Editor"
+            }
+        ],
+        "win": {
+            "icon": "assets/icon.ico",
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": ["x64", "arm64"]
+                }
+            ]
+        },
+        "mac": {
+            "icon": "assets/icon.png",
+            "target": [
+                "dmg",
+                "zip"
+            ]
+        },
+        "linux": {
+            "icon": "assets/icon.png",
+            "target": [
+                "AppImage"
+            ]
+        }
+    },
+    "dependencies": {
+        "electron-updater": "^6.8.9",
+        "katex": "^0.16.22",
+        "monaco-editor": "^0.58.0",
+        "pdf-lib": "^1.17.1"
+    }
+}

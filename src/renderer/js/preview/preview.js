@@ -1,0 +1,349 @@
+/*
+----------------------------------------------------------------------
+Copyright 2026 Faris Muhammad
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+----------------------------------------------------------------------
+*/
+
+const { Paginator, PAGE_BREAK } = require('./paginate');
+const { createPageElement, decoratePages, updatePrintPageSize } = require('./page-config');
+
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+const IMAGE_TIMEOUT_MS = 3000;
+const SLICE_MS = 12;
+
+function htmlToNode(html) {
+    const holder = document.createElement('div');
+    holder.innerHTML = html.trim();
+    return holder.firstElementChild;
+}
+
+function waitForImages(nodes) {
+    const pending = nodes
+        .flatMap(node => (node instanceof Element ? Array.from(node.querySelectorAll('img')) : []))
+        .filter(img => !img.complete)
+        .map(img => img.decode().catch(() => {}));
+    if (!pending.length) return Promise.resolve();
+
+    const timeout = new Promise(resolve => setTimeout(resolve, IMAGE_TIMEOUT_MS));
+    return Promise.race([Promise.all(pending), timeout]);
+}
+
+function yieldToInput() {
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function preloadFonts() {
+    return Promise.all(Array.from(document.fonts, face => face.load().catch(() => null)));
+}
+
+function firstDifference(a, b) {
+    const length = Math.min(a.length, b.length);
+    for (let i = 0; i < length; i++) {
+        if (a[i] !== b[i]) return i;
+    }
+    return a.length === b.length ? -1 : length;
+}
+
+class Preview {
+    constructor(container) {
+        this.container = container;
+        this.renderToken = 0;
+        this.zoomMode = 'fit';
+        this.zoom = 1;
+        this.pageCount = 0;
+        this.config = {};
+        this.listeners = new Set();
+        this.nodeCache = new Map();
+        this.layout = { keys: [], configKey: null, footnotes: {}, complete: false };
+        this.fontsReady = preloadFonts();
+
+        window.addEventListener('resize', () => this.applyZoom());
+        container.addEventListener('wheel', event => this.onWheel(event), { passive: false });
+    }
+
+    onChange(listener) {
+        this.listeners.add(listener);
+    }
+
+    emitChange() {
+        for (const listener of this.listeners) listener(this);
+    }
+
+    frames(includeStale = false) {
+        const selector = includeStale ? ':scope > .page-frame' : ':scope > .page-frame:not(.stale)';
+        return Array.from(this.container.querySelectorAll(selector));
+    }
+
+    nodeFor(html, index, cache) {
+        let template = this.nodeCache.get(html) || cache.get(html);
+        if (template === undefined) template = htmlToNode(html);
+        cache.set(html, template);
+        if (!template) return null;
+
+        const node = template.cloneNode(true);
+        node.dataset.block = index;
+        return node;
+    }
+
+    blockPages() {
+        const first = new Map();
+        const last = new Map();
+
+        this.frames().forEach((frame, index) => {
+            const page = index + 1;
+            for (const child of frame.firstElementChild.children) {
+                if (child.dataset.block === undefined) continue;
+                const block = Number(child.dataset.block);
+                if (!first.has(block)) first.set(block, page);
+                last.set(block, page);
+            }
+        });
+
+        return { first, last };
+    }
+
+    changedFootnotePage(footnotes) {
+        const previous = this.layout.footnotes;
+        let page = Infinity;
+
+        for (const number of new Set([...Object.keys(previous), ...Object.keys(footnotes)])) {
+            if (previous[number] === footnotes[number]) continue;
+            this.frames().forEach((frame, index) => {
+                if (frame.querySelector(`.footnote[data-fn="${number}"], .fn-ref[data-fn="${number}"]`)) {
+                    page = Math.min(page, index + 1);
+                }
+            });
+        }
+
+        return page;
+    }
+
+    planRestart(keys, configKey, footnotes) {
+        this.container.querySelectorAll(':scope > .page').forEach(page => page.remove());
+
+        if (!this.container.querySelector(':scope > .page-frame')) {
+            this.container.innerHTML = '';
+            return { page: 1, block: 0 };
+        }
+        if (configKey !== this.layout.configKey) return { page: 1, block: 0 };
+
+        const validPages = this.frames().length;
+        const difference = firstDifference(keys, this.layout.keys);
+        let page = Math.min(this.changedFootnotePage(footnotes), this.layout.complete ? Infinity : validPages + 1);
+
+        if (difference === -1 && page === Infinity) return null;
+
+        const { first, last } = this.blockPages();
+        if (difference !== -1) {
+            let changedPage = validPages;
+            for (let i = difference; i < this.layout.keys.length; i++) {
+                if (first.has(i)) {
+                    changedPage = first.get(i);
+                    break;
+                }
+            }
+            page = Math.min(page, changedPage);
+        }
+
+        page = Math.max(1, Math.min(page, validPages + 1) - 1);
+
+        for (;;) {
+            let spanning = null;
+            for (const [block, lastPage] of last) {
+                if (lastPage >= page && first.get(block) < page) spanning = Math.min(spanning ?? Infinity, first.get(block));
+            }
+            if (spanning === null) break;
+            page = spanning;
+        }
+
+        let block = 0;
+        for (const [index, lastPage] of last) {
+            if (lastPage < page) block = Math.max(block, index + 1);
+        }
+
+        return { page, block };
+    }
+
+    async render(documentModel) {
+        const token = ++this.renderToken;
+        await this.fontsReady;
+        if (token !== this.renderToken) return;
+
+        const { config, blocks } = documentModel;
+        const footnotes = documentModel.footnotes || {};
+        const keys = blocks.map(block => (block.pagebreak ? '\f' : block.html));
+        const configKey = JSON.stringify(config);
+        updatePrintPageSize(config.global.width, config.global.height);
+
+        const plan = this.planRestart(keys, configKey, footnotes);
+        this.config = config.global;
+        if (!plan) return;
+
+        const cache = new Map();
+        const items = [];
+        for (let i = plan.block; i < blocks.length; i++) {
+            items.push(blocks[i].pagebreak ? PAGE_BREAK : this.nodeFor(blocks[i].html, i, cache));
+        }
+        const current = new Set(keys);
+        for (const [html, node] of this.nodeCache) {
+            if (!cache.has(html) && current.has(html)) cache.set(html, node);
+        }
+        this.nodeCache = cache;
+
+        await waitForImages(items);
+        if (token !== this.renderToken) return;
+
+        this.layout = { keys, configKey, footnotes, complete: false };
+        const finished = await this.paginateFrom(plan, items, config, footnotes, token);
+        if (!finished) return;
+        this.layout.complete = true;
+
+        this.finishLayout(config);
+    }
+
+    async paginateFrom(plan, items, config, footnotes, token) {
+        this.frames(true).slice(plan.page - 1).forEach(frame => frame.classList.add('stale'));
+        const before = () => this.container.querySelector(':scope > .page-frame.stale');
+
+        let pageNumber = plan.page - 1;
+        const paginator = new Paginator({
+            container: this.container,
+            before,
+            footnotes,
+            createPage: () => createPageElement(config, ++pageNumber),
+            onPageDone: page => this.adoptPage(page)
+        });
+
+        let deadline = performance.now() + SLICE_MS;
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (!item || (i === 0 && item === PAGE_BREAK)) continue;
+
+            paginator.add(item);
+
+            if (performance.now() > deadline) {
+                await yieldToInput();
+                if (token !== this.renderToken) return false;
+                deadline = performance.now() + SLICE_MS;
+            }
+        }
+
+        paginator.finish();
+        this.container.querySelectorAll(':scope > .page-frame.stale').forEach(frame => frame.remove());
+        return true;
+    }
+
+    adoptPage(page) {
+        const notes = page.querySelector('.page-footnotes');
+        if (notes) notes.classList.add('pinned');
+
+        const frame = document.createElement('div');
+        frame.className = 'page-frame';
+        page.replaceWith(frame);
+        frame.appendChild(page);
+        this.sizeFrame(frame, this.effectiveZoom);
+
+        const stale = this.container.querySelector(':scope > .page-frame.stale');
+        if (stale) stale.remove();
+    }
+
+    finishLayout(config) {
+        const pages = this.frames().map(frame => frame.firstElementChild);
+        pages.forEach(page => page.querySelectorAll(':scope > .page-header, :scope > .page-footer').forEach(band => band.remove()));
+        decoratePages(pages, config);
+        this.fillTableOfContents();
+        this.pageCount = pages.length;
+        this.applyZoom();
+    }
+
+    fillTableOfContents() {
+        for (const slot of this.container.querySelectorAll('.md2-toc-page[data-target]')) {
+            const target = this.container.querySelector(`[id="${CSS.escape(slot.dataset.target)}"]`);
+            const page = target && target.closest('.page');
+            slot.textContent = page ? page.dataset.page : '';
+        }
+    }
+
+    fitScale() {
+        const page = this.container.querySelector('.page');
+        if (!page) return 1;
+
+        const style = getComputedStyle(this.container);
+        const available = this.container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const pageWidth = page.offsetWidth;
+        return pageWidth > 0 ? Math.min(1, available / pageWidth) : 1;
+    }
+
+    get effectiveZoom() {
+        return this.zoomMode === 'fit' ? this.fitScale() : this.zoom;
+    }
+
+    sizeFrame(frame, zoom) {
+        const page = frame.firstElementChild;
+        frame.style.width = `${page.offsetWidth * zoom}px`;
+        frame.style.height = `${page.offsetHeight * zoom}px`;
+    }
+
+    applyZoom() {
+        const zoom = this.effectiveZoom;
+        document.documentElement.style.setProperty('--page-zoom', zoom.toFixed(4));
+        for (const frame of this.frames(true)) this.sizeFrame(frame, zoom);
+        this.emitChange();
+    }
+
+    setZoom(value) {
+        const previous = this.effectiveZoom;
+        const ratio = this.container.scrollTop / Math.max(1, this.container.scrollHeight);
+
+        this.zoomMode = 'manual';
+        this.zoom = Math.min(ZOOM_STEPS[ZOOM_STEPS.length - 1], Math.max(ZOOM_STEPS[0], value));
+        if (this.zoom === previous) return;
+
+        this.applyZoom();
+        this.container.scrollTop = ratio * this.container.scrollHeight;
+    }
+
+    zoomIn() {
+        const current = this.effectiveZoom;
+        this.setZoom(ZOOM_STEPS.find(step => step > current + 0.001) || current);
+    }
+
+    zoomOut() {
+        const current = this.effectiveZoom;
+        this.setZoom([...ZOOM_STEPS].reverse().find(step => step < current - 0.001) || current);
+    }
+
+    resetZoom() {
+        this.setZoom(1);
+    }
+
+    fitWidth() {
+        this.zoomMode = 'fit';
+        this.applyZoom();
+    }
+
+    onWheel(event) {
+        if (!event.ctrlKey) return;
+        event.preventDefault();
+        if (event.deltaY < 0) this.zoomIn();
+        else if (event.deltaY > 0) this.zoomOut();
+    }
+
+    pagesHtml() {
+        return Array.from(this.container.querySelectorAll('.page')).map(page => page.outerHTML).join('\n');
+    }
+}
+
+module.exports = { Preview };

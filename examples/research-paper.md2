@@ -1,0 +1,139 @@
+---
+size: A4
+font-family: "Computer Modern Serif", serif
+font-size: 10.5pt
+text-align: justify
+title: Heat Diffusion on a Thin Rod: An Analytic and Numerical Comparison
+author: A. Researcher; B. Collaborator
+affiliation: Department of Physics, Example University
+date: today
+keywords: heat equation, Fourier series, finite differences
+citation-style: ieee
+number-sections: true
+header-left: *{title}*
+header-right: {section}
+header-line: on
+footer-center: {n}
+first-page-header: off
+\R: \mathbb{R}
+\pd: \frac{\partial #1}{\partial #2}
+---
+
+\maketitle
+
+::: abstract
+We compare the classical Fourier-series solution of the one-dimensional heat equation with an explicit finite-difference scheme. The analytic solution in @eq:series converges rapidly for smooth initial data, while the numerical scheme is stable only under the condition in @eq:cfl. Results are summarised in @fig:decay and @tbl:error.
+:::
+
+\toc
+
+# Introduction {#sec:intro}
+
+The heat equation is one of the most studied partial differential equations [@fourier1822; @evans2010]. For a rod of length $L$ with temperature $u(x, t)$ and diffusivity $\alpha > 0$ it reads
+
+$$
+\pd{u}{t} = \alpha \pd{^2 u}{x^2}, \qquad x \in (0, L),\; t > 0.
+$$ {#eq:heat}
+
+Equation \eqref{eq:heat} is paired with the boundary conditions $u(0, t) = u(L, t) = 0$ and an initial profile $u(x, 0) = f(x)$.^[Neumann boundary conditions lead to a cosine series instead; see @evans2010 for details.] @sec:method describes both approaches and @sec:results compares them.
+
+# Method {#sec:method}
+
+## Analytic solution
+
+Separation of variables gives the series[^series]
+
+\begin{equation}
+u(x, t) = \sum_{n=1}^{\infty} b_n \sin\left(\frac{n \pi x}{L}\right) e^{-\alpha (n\pi/L)^2 t}
+\label{eq:series}
+\end{equation}
+
+with coefficients
+
+$$
+b_n = \frac{2}{L} \int_0^L f(x) \sin\left(\frac{n \pi x}{L}\right) \mathrm{d}x .
+$$
+
+[^series]: The series converges uniformly for $t > 0$ because every term decays exponentially.
+
+## Numerical scheme
+
+On a grid with spacing $\Delta x$ and time step $\Delta t$, the explicit scheme updates
+
+\begin{align}
+u_i^{k+1} &= u_i^k + r \left( u_{i+1}^k - 2u_i^k + u_{i-1}^k \right), \\
+r &= \frac{\alpha \, \Delta t}{\Delta x^2},
+\end{align}
+
+which is stable when
+
+$$ r \le \tfrac{1}{2}. $$ {#eq:cfl}
+
+This is the classical result of @crank1947 and is discussed at length in [@leveque2007, ch. 9].
+
+# Results {#sec:results}
+
+::: plot {#fig:decay}
+caption: Exact solution for $f(x) = \sin(\pi x)$ at three times ($\alpha = 1$, $L = 1$).
+x: 0, 1
+y: 0, 1.1
+x-label: position x
+y-label: temperature u
+t = 0: sin(pi x)
+t = 0.05: sin(pi x) * exp(-pi^2 * 0.05)
+t = 0.2: sin(pi x) * exp(-pi^2 * 0.2)
+:::
+
+| Grid points | $\Delta t$ | $r$ | Max error |
+|---:|---:|---:|---:|
+| 11 | $5 \times 10^{-3}$ | 0.50 | $3.1 \times 10^{-3}$ |
+| 21 | $1.25 \times 10^{-3}$ | 0.50 | $7.6 \times 10^{-4}$ |
+| 41 | $3.1 \times 10^{-4}$ | 0.50 | $1.9 \times 10^{-4}$ |
+| 41 | $6.3 \times 10^{-4}$ | 1.00 | unstable |
+: Maximum error of the explicit scheme at $t = 0.1$. {#tbl:error style=striped}
+
+@tbl:error shows second-order convergence in $\Delta x$ as long as @eq:cfl holds, and blow-up once it is violated.
+
+# Conclusion
+
+The analytic series of \eqref{eq:series} is ideal for smooth data, while the explicit scheme is simple but limited by $r \le 1/2$. Implicit methods [@crank1947] remove this restriction.
+
+\references
+
+::: bibliography
+@book{fourier1822,
+    author = {Fourier, Jean-Baptiste Joseph},
+    title = {Th\'eorie analytique de la chaleur},
+    publisher = {Firmin Didot},
+    address = {Paris},
+    year = {1822}
+}
+
+@book{evans2010,
+    author = {Evans, Lawrence C.},
+    title = {Partial Differential Equations},
+    edition = {2nd},
+    publisher = {American Mathematical Society},
+    address = {Providence, RI},
+    year = {2010}
+}
+
+@article{crank1947,
+    author = {Crank, John and Nicolson, Phyllis},
+    title = {A practical method for numerical evaluation of solutions of partial differential equations of the heat-conduction type},
+    journal = {Mathematical Proceedings of the Cambridge Philosophical Society},
+    volume = {43},
+    number = {1},
+    pages = {50--67},
+    year = {1947},
+    doi = {10.1017/S0305004100023197}
+}
+
+@book{leveque2007,
+    author = {LeVeque, Randall J.},
+    title = {Finite Difference Methods for Ordinary and Partial Differential Equations},
+    publisher = {SIAM},
+    address = {Philadelphia},
+    year = {2007}
+}
+:::
