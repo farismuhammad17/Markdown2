@@ -40,14 +40,6 @@ function escapeSnippet(text) {
     return text.replace(/[\\$}]/g, '\\$&');
 }
 
-function insertText(editor, text) {
-    const edits = editor.getSelections().map(selection => ({ range: selection, text, forceMoveMarkers: true }));
-    editor.pushUndoStop();
-    editor.executeEdits('markdown2', edits);
-    editor.pushUndoStop();
-    editor.focus();
-}
-
 function insertBlockSnippet(editor, snippet) {
     const model = editor.getModel();
     const position = editor.getPosition();
@@ -103,20 +95,20 @@ function imageMarkdown(filePath, baseDir) {
 }
 
 function createEditorCommands(editor, getBaseDir) {
-    async function paste() {
-        if (!editor.hasTextFocus()) {
-            ipcRenderer.send('edit:native', 'paste');
-            return;
-        }
+    editor.getDomNode().addEventListener('paste', async event => {
+        const data = event.clipboardData;
+        if (!data || data.getData('text/plain')) return;
 
-        const clip = await ipcRenderer.invoke('clipboard:read');
-        if (clip.text) {
-            insertText(editor, clip.text);
-        } else if (clip.hasImage) {
-            const saved = await ipcRenderer.invoke('clipboard:save-image');
-            if (saved) insertBlockSnippet(editor, imageMarkdown(saved, getBaseDir()));
-        }
-    }
+        const item = Array.from(data.items).find(entry => entry.kind === 'file' && entry.type.startsWith('image/'));
+        if (!item) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        const file = item.getAsFile();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const saved = await ipcRenderer.invoke('asset:save-image', { bytes, type: file.type });
+        if (saved) insertBlockSnippet(editor, imageMarkdown(saved, getBaseDir()));
+    }, true);
 
     async function insertImage(filePath = null) {
         const target = filePath || await ipcRenderer.invoke('dialog:pick-image');
@@ -142,7 +134,6 @@ function createEditorCommands(editor, getBaseDir) {
     return {
         'edit:undo': () => runEditorAction('undo', 'undo'),
         'edit:redo': () => runEditorAction('redo', 'redo'),
-        'edit:paste': paste,
         'edit:select-all': () => runEditorAction('editor.action.selectAll', 'selectAll'),
         'edit:find': () => runEditorAction('actions.find'),
         'edit:replace': () => runEditorAction('editor.action.startFindReplaceAction'),

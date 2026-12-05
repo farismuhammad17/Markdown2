@@ -23,6 +23,7 @@ const { DocumentManager } = require('./document');
 const { buildMenu } = require('./menu');
 const { registerIpcHandlers } = require('./ipc');
 const { setupAutoUpdates } = require('./updater');
+const { registerProofingHandlers } = require('./proofing');
 
 const RENDERER_ENTRY = path.join(__dirname, '..', 'renderer', 'index.html');
 const ICON = path.join(__dirname, '..', '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -61,7 +62,8 @@ function createWindow() {
         backgroundColor: '#2b2b2b',
         webPreferences: {
             nodeIntegration: true,
-            contextIsolation: false
+            contextIsolation: false,
+            spellcheck: false
         }
     });
 
@@ -69,6 +71,7 @@ function createWindow() {
 
     guardNavigation(mainWindow);
     registerIpcHandlers(mainWindow, documentManager);
+    registerProofingHandlers(mainWindow);
     buildMenu(mainWindow, documentManager);
 
     mainWindow.on('close', async (event) => {

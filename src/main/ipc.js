@@ -16,41 +16,19 @@ limitations under the License.
 ----------------------------------------------------------------------
 */
 
-const { app, clipboard, dialog, ipcMain, nativeImage, shell } = require('electron');
+const { app, dialog, ipcMain, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'bmp'];
-const IMAGE_FORMATS = ['image/png', 'PNG', 'image/jpeg', 'image/bmp'];
-
-function readClipboardText() {
-    try {
-        return clipboard.readText() || '';
-    } catch {
-        return '';
-    }
-}
-
-function readClipboardImage() {
-    try {
-        if (typeof clipboard.readImage === 'function') {
-            const image = clipboard.readImage();
-            if (image && !image.isEmpty()) return image;
-        }
-
-        if (typeof clipboard.readBuffer === 'function') {
-            const available = clipboard.availableFormats();
-            for (const format of IMAGE_FORMATS) {
-                if (!available.includes(format)) continue;
-                const image = nativeImage.createFromBuffer(clipboard.readBuffer(format));
-                if (!image.isEmpty()) return image;
-            }
-        }
-    } catch (err) {
-        console.warn('Could not read image from clipboard:', err.message);
-    }
-    return null;
-}
+const IMAGE_TYPES = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+    'image/bmp': 'bmp',
+    'image/svg+xml': 'svg'
+};
 
 function timestamp() {
     const now = new Date();
@@ -59,17 +37,14 @@ function timestamp() {
         + `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
-function savePastedImage(documentDir) {
-    const image = readClipboardImage();
-    if (!image) return null;
-
+function savePastedImage(documentDir, bytes, type) {
     const targetDir = documentDir
         ? path.join(documentDir, 'assets')
         : path.join(app.getPath('userData'), 'pasted-images');
     fs.mkdirSync(targetDir, { recursive: true });
 
-    const filePath = path.join(targetDir, `image-${timestamp()}.png`);
-    fs.writeFileSync(filePath, image.toPNG());
+    const filePath = path.join(targetDir, `image-${timestamp()}.${IMAGE_TYPES[type] || 'png'}`);
+    fs.writeFileSync(filePath, Buffer.from(bytes));
     return filePath;
 }
 
@@ -84,14 +59,9 @@ function registerIpcHandlers(win, documentManager) {
         if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url);
     });
 
-    ipcMain.handle('clipboard:read', () => {
-        const text = readClipboardText();
-        return { text, hasImage: !text && readClipboardImage() !== null };
-    });
-
-    ipcMain.handle('clipboard:save-image', () => {
+    ipcMain.handle('asset:save-image', (event, { bytes, type }) => {
         try {
-            return savePastedImage(documentManager.directory);
+            return savePastedImage(documentManager.directory, bytes, type);
         } catch (err) {
             dialog.showErrorBox('Could Not Paste Image', err.message);
             return null;

@@ -16,6 +16,8 @@ A Markdown PDF editor with live preview. This application allows you to write Ma
 - Images, tables, charts, function plots, code blocks, callouts, columns and page breaks
 - Paste or drag images straight into the editor
 - Works fully offline: Latin Modern (Computer Modern) fonts are bundled
+- Spell checking as you type, plus optional grammar checking through LanguageTool (Edit > Check Grammar)
+- The preview follows your cursor, keeping what you are editing about a third of the way down
 - Updates itself automatically from GitHub releases
 
 Open **Help > Syntax Guide** for a live example of every feature, and **Help > Example Research Paper** for a complete paper.
@@ -52,19 +54,20 @@ src/
         export.js        PDF, HTML and print
         ipc.js           clipboard, image and dialog handlers
         updater.js       automatic updates from GitHub releases
+        proofing.js      spelling language, dictionary and grammar checks
         bridge.js        request/reply helper for talking to the renderer
     renderer/
         index.html
         styles/          fonts, app layout, page content, print rules
         js/
             app.js       renderer entry point
-            editor/      Monaco loading, md2 language, completions, maths preview, commands
+            editor/      Monaco loading, md2 language, completions, maths preview, proofing, commands
             parser/      frontmatter, blocks, inline, maths, BibTeX, citations, cross-references
             charts/      SVG charts, function plots, expression parser
             preview/     pagination, headers/footers, zoom, HTML export
             ui/          status bar
             util/        shared helpers
-assets/                  app icons (icon.png for macOS/Linux, icon.ico for Windows)
+assets/                  app icons and the spelling dictionary
 fonts/                   Latin Modern fonts (GUST Font License)
 examples/
     syntax-guide.md2
@@ -92,7 +95,7 @@ Put `[skip ci]` in the commit message to push without making a release.
 
 ## Third-party licences
 
-The fonts in `fonts/` are Latin Modern by GUST e-foundry, distributed under the GUST Font License (see `fonts/GUST-FONT-LICENSE.txt`). Maths rendering uses [KaTeX](https://katex.org) (MIT) and PDF metadata uses [pdf-lib](https://pdf-lib.js.org) (MIT).
+The fonts in `fonts/` are Latin Modern by GUST e-foundry, distributed under the GUST Font License (see `fonts/GUST-FONT-LICENSE.txt`). Maths rendering uses [KaTeX](https://katex.org) (MIT) and PDF metadata uses [pdf-lib](https://pdf-lib.js.org) (MIT). The spelling dictionary in `assets/dictionaries/` is built from the SCOWL English word lists by Kevin Atkinson (see `assets/dictionaries/LICENSE-en-US.txt`).
 
 ---
 

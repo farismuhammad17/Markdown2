@@ -463,7 +463,7 @@ function parseBlocks(lines, ctx) {
 
         if (!result) result = readParagraph(lines, i, ctx);
 
-        if (result.block) blocks.push(result.block);
+        if (result.block) blocks.push({ ...result.block, line: i });
         i = Math.max(result.next, i + 1);
     }
 

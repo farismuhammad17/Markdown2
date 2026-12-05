@@ -189,3 +189,7 @@ Cite with `[@key]`, several with `[@a; @b]`, with a page as `[@key, p. 12]`, or 
 ## Pages
 
 Put `\newpage` on its own line to start a new page. The block between the `---` lines at the top configures the document: `size` (A3, A4, A5, B5, Letter, Legal), `orientation: landscape`, `width`, `height`, the four margins, `border-width`, `border-color`, `border-style`, `font-family`, `font-size`, `line-height`, `text-align`, `background`, `color`, plus all of the header, footer, citation and numbering options above. Settings under `PAGE 2:` (indented) only apply to page 2.
+
+## Spelling and grammar
+
+Spelling is checked as you type; misspelled words get a red squiggle (maths, code, citations and settings are skipped). Right-click a word or press Ctrl+. for suggestions or to add it to your dictionary. **Edit > Check Grammar** (Ctrl+Shift+G) sends the text to LanguageTool and marks grammar suggestions in blue. Set `language: en-GB` (or `en-US`, `fr`, `de` ...) in the settings to choose the language, or `spellcheck: off` to turn spelling off for a document.

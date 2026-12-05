@@ -27,7 +27,7 @@ const EXAMPLES = path.join(__dirname, '..', '..', 'examples');
 const HOMEPAGE = 'https://md2.farismuhd.dev';
 
 function buildMenu(win, documentManager) {
-    const command = name => () => win.webContents.send('app:command', name);
+    const command = name => menuItem => win.webContents.send('app:command', name, menuItem && menuItem.checked);
     const item = (label, accelerator, name) => ({
         label,
         click: command(name),
@@ -64,11 +64,20 @@ function buildMenu(win, documentManager) {
                 { type: 'separator' },
                 { role: 'cut' },
                 { role: 'copy' },
-                item('Paste', 'CmdOrCtrl+V', 'edit:paste'),
+                {
+                    label: 'Paste',
+                    accelerator: 'CmdOrCtrl+V',
+                    registerAccelerator: false,
+                    click: () => win.webContents.paste()
+                },
                 item('Select All', 'CmdOrCtrl+A', 'edit:select-all'),
                 { type: 'separator' },
                 item('Find', 'CmdOrCtrl+F', 'edit:find'),
-                item('Replace', 'CmdOrCtrl+H', 'edit:replace')
+                item('Replace', 'CmdOrCtrl+H', 'edit:replace'),
+                { type: 'separator' },
+                { label: 'Check Spelling', type: 'checkbox', checked: true, click: command('proofing:toggle-spelling') },
+                item('Check Grammar (LanguageTool)...', 'CmdOrCtrl+Shift+G', 'proofing:check-grammar'),
+                item('Clear Grammar Suggestions', null, 'proofing:clear-grammar')
             ]
         },
         {

@@ -23,6 +23,7 @@ const { loadMonaco } = require('./editor/monaco-loader');
 const { registerMd2Language } = require('./editor/md2-language');
 const { createEditorCommands } = require('./editor/commands');
 const { attachMathPreview } = require('./editor/math-preview');
+const { Proofing } = require('./editor/proofing');
 const { parseDocument } = require('./parser');
 const { Preview } = require('./preview/preview');
 const { buildStandaloneHtml } = require('./preview/export-html');
@@ -30,6 +31,7 @@ const { StatusBar } = require('./ui/status-bar');
 const { DEFAULT_DOCUMENT } = require('./default-document');
 
 const RENDER_DELAY_MS = 40;
+const CURSOR_SYNC_DELAY_MS = 60;
 const OPENABLE_FILE = /\.(md2|md|txt)$/i;
 const IMAGE_FILE = /\.(png|jpe?g|gif|svg|webp|bmp)$/i;
 
@@ -128,14 +130,30 @@ async function start() {
     };
     const baseDir = () => (state.filePath ? path.dirname(state.filePath) : null);
     const commands = createEditorCommands(editor, baseDir);
+    const proofing = new Proofing(monaco, editor, statusBar);
 
     let renderTimer = null;
+
+    function placeCursorAtEnd() {
+        const lastLine = model.getLineCount();
+        editor.setPosition({ lineNumber: lastLine, column: model.getLineMaxColumn(lastLine) });
+        editor.revealLine(lastLine);
+    }
+
+    function revealCursorInPreview() {
+        const position = editor.getPosition();
+        if (position && latestModel.blockLines) preview.revealSourceLine(position.lineNumber, latestModel.blockLines);
+    }
 
     function refresh() {
         clearTimeout(renderTimer);
         const text = model.getValue();
         latestModel = parseDocument(text, { baseDir: baseDir() });
-        preview.render(latestModel);
+        proofing.applyDocumentSettings(latestModel.config.global);
+        const followCursor = editor.hasTextFocus();
+        preview.render(latestModel).then(finished => {
+            if (finished && followCursor) revealCursorInPreview();
+        });
         statusBar.updateText(text);
     }
 
@@ -157,6 +175,9 @@ async function start() {
     }
 
     Object.assign(commands, {
+        'proofing:toggle-spelling': enabled => proofing.setEnabled(enabled !== false),
+        'proofing:check-grammar': () => proofing.checkGrammar(),
+        'proofing:clear-grammar': () => proofing.clearGrammar(),
         'view:zoom-in': () => preview.zoomIn(),
         'view:zoom-out': () => preview.zoomOut(),
         'view:zoom-reset': () => preview.resetZoom(),
@@ -171,14 +192,15 @@ async function start() {
         }
     });
 
-    ipcRenderer.on('app:command', (event, name) => {
-        if (commands[name]) commands[name]();
+    ipcRenderer.on('app:command', (event, name, argument) => {
+        if (commands[name]) commands[name](argument);
     });
 
     ipcRenderer.on('doc:load', (event, { content, filePath }) => {
         state.filePath = filePath;
         editor.setValue(content ?? DEFAULT_DOCUMENT);
-        editor.setPosition({ lineNumber: 1, column: 1 });
+        if (content == null) placeCursorAtEnd();
+        else editor.setPosition({ lineNumber: 1, column: 1 });
         markSaved();
         refresh();
         editor.focus();
@@ -203,16 +225,25 @@ async function start() {
 
     respond('export:get-metadata', () => documentMetadata(preview.config, state.filePath));
 
+    let lastEdit = 0;
     editor.onDidChangeModelContent(() => {
+        lastEdit = performance.now();
         updateDirty();
         scheduleRefresh();
     });
-    editor.onDidChangeCursorPosition(event => statusBar.updateCursor(event.position));
+    let cursorSyncTimer = null;
+    editor.onDidChangeCursorPosition(event => {
+        statusBar.updateCursor(event.position);
+        if (event.source === 'modelChange' || !editor.hasTextFocus() || performance.now() - lastEdit < 250) return;
+        clearTimeout(cursorSyncTimer);
+        cursorSyncTimer = setTimeout(revealCursorInPreview, CURSOR_SYNC_DELAY_MS);
+    });
 
     attachMathPreview(monaco, editor, () => latestModel.macros || {});
     handlePreviewLinks(previewPane);
     handleFileDrops(commands);
 
+    placeCursorAtEnd();
     refresh();
     editor.focus();
     ipcRenderer.send('app:ready');

@@ -179,7 +179,7 @@ class Preview {
     async render(documentModel) {
         const token = ++this.renderToken;
         await this.fontsReady;
-        if (token !== this.renderToken) return;
+        if (token !== this.renderToken) return false;
 
         const { config, blocks } = documentModel;
         const footnotes = documentModel.footnotes || {};
@@ -189,7 +189,7 @@ class Preview {
 
         const plan = this.planRestart(keys, configKey, footnotes);
         this.config = config.global;
-        if (!plan) return;
+        if (!plan) return true;
 
         const cache = new Map();
         const items = [];
@@ -203,14 +203,54 @@ class Preview {
         this.nodeCache = cache;
 
         await waitForImages(items);
-        if (token !== this.renderToken) return;
+        if (token !== this.renderToken) return false;
 
         this.layout = { keys, configKey, footnotes, complete: false };
         const finished = await this.paginateFrom(plan, items, config, footnotes, token);
-        if (!finished) return;
+        if (!finished) return false;
         this.layout.complete = true;
 
         this.finishLayout(config);
+        return true;
+    }
+
+    blockParts(index) {
+        return Array.from(this.container.querySelectorAll(`.page-frame:not(.stale) [data-block="${index}"]`));
+    }
+
+    revealSourceLine(line, blockLines, anchor = 0.33) {
+        let index = -1;
+        for (let i = 0; i < blockLines.length && blockLines[i] <= line; i++) index = i;
+
+        let parts = [];
+        let found = index;
+        while (found >= 0 && !(parts = this.blockParts(found)).length) found--;
+
+        if (!parts.length) {
+            this.container.scrollTop = 0;
+            return;
+        }
+
+        const start = blockLines[found];
+        const next = blockLines.slice(found + 1).find(value => value > start) ?? start + 1;
+        const fraction = found === index ? Math.min(1, Math.max(0, (line - start) / (next - start))) : 1;
+
+        const rects = parts.map(part => part.getBoundingClientRect());
+        let remaining = fraction * rects.reduce((sum, rect) => sum + rect.height, 0);
+        let y = rects[0].top;
+        for (const rect of rects) {
+            if (remaining <= rect.height) {
+                y = rect.top + remaining;
+                break;
+            }
+            remaining -= rect.height;
+            y = rect.bottom;
+        }
+
+        const containerTop = this.container.getBoundingClientRect().top;
+        const target = this.container.scrollTop + (y - containerTop) - this.container.clientHeight * anchor;
+        const maxScroll = this.container.scrollHeight - this.container.clientHeight;
+        this.container.scrollTop = Math.max(0, Math.min(maxScroll, target));
     }
 
     async paginateFrom(plan, items, config, footnotes, token) {

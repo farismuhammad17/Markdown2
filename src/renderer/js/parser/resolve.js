@@ -194,7 +194,9 @@ function resolveDocument(blocks, ctx) {
         return result;
     }
 
-    const resolved = blocks.map(block => (block.html !== undefined ? { html: resolveTokens(block.html) } : block));
+    const resolved = blocks.map(block => (block.html !== undefined ? { html: resolveTokens(block.html), line: block.line } : block));
+    const withLine = (generated, line) => generated.map(block => ({ ...block, line }));
+    const lastLine = blocks.length ? blocks[blocks.length - 1].line : 0;
     const hasCitations = citeNumbers.size > 0 || flag(ctx.config.nocite);
     const hasReferencesBlock = blocks.some(block => block.special === 'references');
     const referencesTitle = ctx.config['references-title'];
@@ -205,12 +207,12 @@ function resolveDocument(blocks, ctx) {
 
     const output = [];
     for (const block of resolved) {
-        if (block.special === 'toc') output.push(...tocBlocks());
-        else if (block.special === 'references') output.push(...referenceBlocks(referencesTitle));
+        if (block.special === 'toc') output.push(...withLine(tocBlocks(), block.line));
+        else if (block.special === 'references') output.push(...withLine(referenceBlocks(referencesTitle), block.line));
         else output.push(block);
     }
 
-    if (hasCitations && !hasReferencesBlock) output.push(...referenceBlocks(referencesTitle));
+    if (hasCitations && !hasReferencesBlock) output.push(...withLine(referenceBlocks(referencesTitle), lastLine));
 
     return {
         blocks: output,

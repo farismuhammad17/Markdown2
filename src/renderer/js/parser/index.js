@@ -26,10 +26,12 @@ function parseDocument(rawText, { baseDir = null } = {}) {
     const ctx = createContext({ config: global, macros, baseDir });
     const blocks = parseBlocks(body.split(/\r?\n/), ctx);
     const resolved = resolveDocument(blocks, ctx);
+    const frontmatterLines = rawText.slice(0, rawText.length - body.length).split('\n').length;
 
     return {
         config: { global, pages },
         blocks: resolved.blocks,
+        blockLines: resolved.blocks.map(block => block.line + frontmatterLines),
         footnotes: resolved.footnotes,
         completions: resolved.completions,
         macros

@@ -36,6 +36,7 @@ class StatusBar {
             chars: document.getElementById('status-chars'),
             cursor: document.getElementById('status-cursor'),
             pages: document.getElementById('status-pages'),
+            message: document.getElementById('status-message'),
             zoomLevel: document.getElementById('zoom-level')
         };
 
@@ -45,6 +46,12 @@ class StatusBar {
         this.el.zoomLevel.addEventListener('click', () => preview.resetZoom());
 
         preview.onChange(() => this.updatePreview());
+    }
+
+    flash(text, duration = 6000) {
+        clearTimeout(this.messageTimer);
+        this.el.message.textContent = text;
+        if (duration) this.messageTimer = setTimeout(() => (this.el.message.textContent = ''), duration);
     }
 
     updateText(text) {
