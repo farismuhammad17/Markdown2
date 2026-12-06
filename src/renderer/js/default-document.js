@@ -24,7 +24,7 @@ affiliation:
 date:
 keywords:
 subject:
-language:
+language: en-US
 spellcheck: on
 
 size:
@@ -56,6 +56,7 @@ footer-center:
 footer-right:
 footer-line: off
 first-page-footer: on
+first-page-number: 1
 
 number-sections: false
 number-figures: true

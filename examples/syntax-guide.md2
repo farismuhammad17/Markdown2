@@ -6,7 +6,7 @@ margin-bottom: 20mm
 margin-left: 20mm
 font-family: "Computer Modern Serif", serif
 font-size: 10pt
-footer-center: Page {n} of {total}
+footer-center: Page \page of \pages
 \R: \mathbb{R}
 ---
 
@@ -184,7 +184,7 @@ Cite with `[@key]`, several with `[@a; @b]`, with a page as `[@key, p. 12]`, or 
 
 ## Headers and footers
 
-`header-left`, `header-center`, `header-right`, `footer-left`, `footer-center` and `footer-right` accept text with `{n}`, `{total}`, `{title}`, `{author}`, `{date}` and `{section}`. `header-line: on` draws a rule, and `first-page-header: off` / `first-page-footer: off` hide them on page 1. The older `page-numbers: center` still works.
+`header-left`, `header-center`, `header-right`, `footer-left`, `footer-center` and `footer-right` accept text with `\page`, `\pages`, `\title`, `\author`, `\date` and `\section` (the older `{n}` and `{total}` also work), plus **bold**, *italic* and links like `[my site](https://example.com)`. `first-page-number: 5` makes the first page number 5. `header-line: on` draws a rule, and `first-page-header: off` / `first-page-footer: off` hide them on page 1.
 
 ## Pages
 

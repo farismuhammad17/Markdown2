@@ -378,6 +378,11 @@ limitations under the License.
     border-top: 0.5pt solid #888;
 }
 
+.page-header a,
+.page-footer a {
+    color: inherit;
+}
+
 .page-band-center {
     text-align: center;
 }

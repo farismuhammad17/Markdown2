@@ -95,6 +95,22 @@ function imageMarkdown(filePath, baseDir) {
 }
 
 function createEditorCommands(editor, getBaseDir) {
+    editor.onDidChangeModelContent(event => {
+        if (event.isUndoing || event.isRedoing || event.changes.length !== 1 || !/^`+$/.test(event.changes[0].text)) return;
+
+        setTimeout(() => {
+            const position = editor.getPosition();
+            if (!position) return;
+            const line = editor.getModel().getLineContent(position.lineNumber);
+            const before = line.slice(0, position.column - 1);
+            const after = line.slice(position.column - 1);
+            if (!/(^|[^`])```$/.test(before) || !/^`(?!`)/.test(after)) return;
+
+            const { lineNumber, column } = position;
+            editor.executeEdits('markdown2', [{ range: new monaco.Range(lineNumber, column, lineNumber, column + 1), text: '' }]);
+        }, 0);
+    });
+
     editor.getDomNode().addEventListener('paste', async event => {
         const data = event.clipboardData;
         if (!data || data.getData('text/plain')) return;

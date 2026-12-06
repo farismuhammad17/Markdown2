@@ -17,7 +17,7 @@ limitations under the License.
 */
 
 const { Paginator, PAGE_BREAK } = require('./paginate');
-const { createPageElement, decoratePages, updatePrintPageSize } = require('./page-config');
+const { createPageElement, decoratePages, updatePrintPageSize, firstPageNumber } = require('./page-config');
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 const IMAGE_TIMEOUT_MS = 3000;
@@ -68,6 +68,9 @@ class Preview {
         this.nodeCache = new Map();
         this.layout = { keys: [], configKey: null, footnotes: {}, complete: false };
         this.fontsReady = preloadFonts();
+        this.host = document.createElement('div');
+        this.host.className = 'page-host';
+        document.body.appendChild(this.host);
 
         window.addEventListener('resize', () => this.applyZoom());
         container.addEventListener('wheel', event => this.onWheel(event), { passive: false });
@@ -131,7 +134,7 @@ class Preview {
     }
 
     planRestart(keys, configKey, footnotes) {
-        this.container.querySelectorAll(':scope > .page').forEach(page => page.remove());
+        this.host.replaceChildren();
 
         if (!this.container.querySelector(':scope > .page-frame')) {
             this.container.innerHTML = '';
@@ -218,7 +221,7 @@ class Preview {
         return Array.from(this.container.querySelectorAll(`.page-frame:not(.stale) [data-block="${index}"]`));
     }
 
-    revealSourceLine(line, blockLines, anchor = 0.33) {
+    revealSourceLine(line, blockLines, { anchor = 0.33, band = [0.12, 0.72] } = {}) {
         let index = -1;
         for (let i = 0; i < blockLines.length && blockLines[i] <= line; i++) index = i;
 
@@ -248,6 +251,9 @@ class Preview {
         }
 
         const containerTop = this.container.getBoundingClientRect().top;
+        const visible = (y - containerTop) / this.container.clientHeight;
+        if (visible >= band[0] && visible <= band[1]) return;
+
         const target = this.container.scrollTop + (y - containerTop) - this.container.clientHeight * anchor;
         const maxScroll = this.container.scrollHeight - this.container.clientHeight;
         this.container.scrollTop = Math.max(0, Math.min(maxScroll, target));
@@ -255,12 +261,11 @@ class Preview {
 
     async paginateFrom(plan, items, config, footnotes, token) {
         this.frames(true).slice(plan.page - 1).forEach(frame => frame.classList.add('stale'));
-        const before = () => this.container.querySelector(':scope > .page-frame.stale');
+        this.host.replaceChildren();
 
         let pageNumber = plan.page - 1;
         const paginator = new Paginator({
-            container: this.container,
-            before,
+            container: this.host,
             footnotes,
             createPage: () => createPageElement(config, ++pageNumber),
             onPageDone: page => this.adoptPage(page)
@@ -282,6 +287,7 @@ class Preview {
 
         paginator.finish();
         this.container.querySelectorAll(':scope > .page-frame.stale').forEach(frame => frame.remove());
+        this.host.replaceChildren();
         return true;
     }
 
@@ -291,28 +297,28 @@ class Preview {
 
         const frame = document.createElement('div');
         frame.className = 'page-frame';
-        page.replaceWith(frame);
+        const stale = this.container.querySelector(':scope > .page-frame.stale');
+        if (stale) stale.replaceWith(frame);
+        else this.container.appendChild(frame);
+
         frame.appendChild(page);
         this.sizeFrame(frame, this.effectiveZoom);
-
-        const stale = this.container.querySelector(':scope > .page-frame.stale');
-        if (stale) stale.remove();
     }
 
     finishLayout(config) {
         const pages = this.frames().map(frame => frame.firstElementChild);
         pages.forEach(page => page.querySelectorAll(':scope > .page-header, :scope > .page-footer').forEach(band => band.remove()));
         decoratePages(pages, config);
-        this.fillTableOfContents();
+        this.fillTableOfContents(firstPageNumber(config));
         this.pageCount = pages.length;
         this.applyZoom();
     }
 
-    fillTableOfContents() {
+    fillTableOfContents(firstNumber = 1) {
         for (const slot of this.container.querySelectorAll('.md2-toc-page[data-target]')) {
             const target = this.container.querySelector(`[id="${CSS.escape(slot.dataset.target)}"]`);
             const page = target && target.closest('.page');
-            slot.textContent = page ? page.dataset.page : '';
+            slot.textContent = page ? String(Number(page.dataset.page) + firstNumber - 1) : '';
         }
     }
 

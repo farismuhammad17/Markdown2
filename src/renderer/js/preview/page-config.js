@@ -57,11 +57,35 @@ function createPageElement(documentConfig, pageNumber) {
     return page;
 }
 
+const SAFE_HREF = /^(https?:|mailto:|#)/i;
+const BAND_FIELD = /\\(pages|page|title|author|date|section)\b|\{(n|page|total|pages|title|author|date|section)\}/g;
+const FIELD_ALIASES = { n: 'page', total: 'pages' };
+
+function firstPageNumber(documentConfig) {
+    const value = parseInt(documentConfig.global['first-page-number'], 10);
+    return Number.isFinite(value) ? value : 1;
+}
+
 function formatBandText(template, values) {
-    return escapeHtml(template)
-        .replace(/\{(n|page|total|title|author|date|section)\}/g, (_, key) => escapeHtml(String(values[key === 'page' ? 'n' : key] ?? '')))
+    const links = [];
+    const keep = (label, href) => `\u0000${links.push({ label, href }) - 1}\u0000`;
+
+    const format = text => escapeHtml(text)
+        .replace(BAND_FIELD, (_, command, braced) => {
+            const key = command || FIELD_ALIASES[braced] || braced;
+            return escapeHtml(String(values[key] ?? ''));
+        })
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+    const withLinks = template
+        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => keep(label, href))
+        .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, (_, href) => keep(href.replace(/^mailto:/, ''), href));
+
+    return format(withLinks).replace(/\u0000(\d+)\u0000/g, (_, index) => {
+        const { label, href } = links[Number(index)];
+        return `<a href="${escapeHtml(SAFE_HREF.test(href) ? href : '#')}">${format(label)}</a>`;
+    });
 }
 
 function bandSlots(cfg, band) {
@@ -92,7 +116,7 @@ function addBand(page, band, slots, values, ruled) {
 }
 
 function decoratePages(pages, documentConfig) {
-    const total = pages.length;
+    const first = firstPageNumber(documentConfig);
     let section = '';
 
     pages.forEach((page, index) => {
@@ -102,8 +126,8 @@ function decoratePages(pages, documentConfig) {
         if (heading) section = heading.textContent.trim();
 
         const values = {
-            n: number,
-            total,
+            page: first + index,
+            pages: first + pages.length - 1,
             title: cfg.title || '',
             author: (cfg.author || '').split(';').map(name => name.trim()).filter(Boolean).join(', '),
             date: documentDate(cfg.date),
@@ -129,4 +153,4 @@ function updatePrintPageSize(width, height) {
     styleTag.textContent = `@media print { @page { size: ${width} ${height}; margin: 0; } }`;
 }
 
-module.exports = { createPageElement, decoratePages, updatePrintPageSize };
+module.exports = { createPageElement, decoratePages, updatePrintPageSize, firstPageNumber };

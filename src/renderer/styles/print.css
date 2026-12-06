@@ -54,3 +54,9 @@ limitations under the License.
         break-after: page;
     }
 }
+
+@media print {
+    .page-host {
+        display: none !important;
+    }
+}

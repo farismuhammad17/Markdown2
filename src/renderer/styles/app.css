@@ -164,3 +164,11 @@ body.editor-hidden #preview-pane {
     text-decoration-skip-ink: none;
     text-underline-offset: 3px;
 }
+
+.page-host {
+    position: fixed;
+    top: 0;
+    left: -100000px;
+    visibility: hidden;
+    pointer-events: none;
+}
