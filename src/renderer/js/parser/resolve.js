@@ -22,9 +22,10 @@ const path = require('path');
 const { parseBibtex } = require('./bibtex');
 const { getStyle, sortKey } = require('./citations');
 const { flag, TOKEN } = require('./context');
-const { escapeHtml } = require('../util/html');
+const { escapeHtml, errorBox } = require('../util/html');
 
 const TOKEN_PATTERN = new RegExp(`${TOKEN}(\\d+)${TOKEN}`, 'g');
+const LABEL_PREFIX = /^(fig|tbl|eq|sec):/;
 const fileCache = new Map();
 const bibtexCache = new Map();
 
@@ -85,8 +86,8 @@ function crossReference(label, ref, ctx, eqref) {
     return `<a class="md2-xref" href="#${escapeHtml(label.id)}">${text}</a>`;
 }
 
-function unresolved(text) {
-    return `<span class="md2-unresolved" title="No label or bibliography entry with this key">${escapeHtml(text)}</span>`;
+function unresolved(message) {
+    return errorBox(message, { inline: true });
 }
 
 function resolveDocument(blocks, ctx) {
@@ -119,11 +120,11 @@ function resolveDocument(blocks, ctx) {
             } else if (entry) {
                 if (!citeNumbers.has(ref.key)) citeNumbers.set(ref.key, citeNumbers.size + 1);
                 citations.push({ entry, locator: ref.locator, number: citeNumbers.get(ref.key) });
-            } else if (item.literal) {
+            } else if (item.literal && !LABEL_PREFIX.test(ref.key)) {
                 return escapeHtml(item.literal);
             } else {
                 flushCitations();
-                parts.push(unresolved(`?${ref.key}`));
+                parts.push(unresolved(`@${ref.key}: no label or bibliography entry with this name`));
             }
         }
 
@@ -137,7 +138,7 @@ function resolveDocument(blocks, ctx) {
 
         if (item.type === 'footnote' || item.type === 'footnote-ref') {
             const source = item.type === 'footnote' ? item.html : ctx.footnoteDefinitions.get(item.name);
-            if (source === undefined) return unresolved(`?^${item.name}`);
+            if (source === undefined) return unresolved(`[^${item.name}]: no footnote with this name`);
 
             if (item.number === undefined) {
                 if (item.type === 'footnote') item.number = ++footnoteCount;
@@ -164,7 +165,7 @@ function resolveDocument(blocks, ctx) {
         if (style.order === 'alphabetical') entries.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 
         const result = [{ html: `<h2 class="md2-references-title" id="references">${escapeHtml(title)}</h2>` }];
-        for (const message of bibliography.errors) result.push({ html: `<div class="md2-error">${escapeHtml(message)}</div>` });
+        for (const message of bibliography.errors) result.push({ html: errorBox(message) });
 
         entries.forEach((entry, index) => {
             const number = style.order === 'appearance' ? citeNumbers.get(entry.key) || index + 1 : null;
@@ -213,6 +214,9 @@ function resolveDocument(blocks, ctx) {
     }
 
     if (hasCitations && !hasReferencesBlock) output.push(...withLine(referenceBlocks(referencesTitle), lastLine));
+    else if (!hasCitations && !hasReferencesBlock) {
+        output.push(...bibliography.errors.map(message => ({ html: errorBox(message), line: lastLine })));
+    }
 
     return {
         blocks: output,

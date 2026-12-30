@@ -48,7 +48,7 @@ function blank(text) {
 }
 
 function maskLine(line) {
-    if (/^\s*:::/.test(line) || /^\s*\|[\s:|-]+\|\s*$/.test(line) || /^\s*\\\w+\s*$/.test(line)) return blank(line);
+    if (/^\s*:::/.test(line) || /^\s*\|[\s:|-]+\|\s*$/.test(line) || /^\s*\\(\w+|pdf\s*\[.*\])\s*$/.test(line)) return blank(line);
 
     let masked = line;
     for (const pattern of INLINE_MASKS) {

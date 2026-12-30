@@ -16,6 +16,8 @@ limitations under the License.
 ----------------------------------------------------------------------
 */
 
+const { isPdfPage, turnIntoPdfPage } = require('./page-config');
+
 const OVERFLOW_TOLERANCE = 1;
 const PAGE_BREAK = Symbol('page-break');
 const HEADING = /^H[1-6]$/;
@@ -32,6 +34,7 @@ class PageWriter {
         this.onPageDone = onPageDone;
         this.notesFor = new WeakMap();
         this.page = null;
+        this.full = false;
         this.open();
     }
 
@@ -39,7 +42,14 @@ class PageWriter {
         if (this.page) this.onPageDone(this.page);
         this.page = this.createPage();
         this.notes = null;
+        this.full = false;
         this.container.insertBefore(this.page, this.before());
+    }
+
+    placeFullPage(node) {
+        if (this.full || !this.isEmpty()) this.open();
+        turnIntoPdfPage(this.page, node);
+        this.full = true;
     }
 
     finish() {
@@ -278,6 +288,12 @@ class Paginator {
             writer.open();
             return;
         }
+
+        if (isPdfPage(node)) {
+            writer.placeFullPage(node);
+            return;
+        }
+        if (writer.full) writer.open();
 
         let pending = node;
         while (pending) {

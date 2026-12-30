@@ -32,9 +32,13 @@ function resolveAsset(src, baseDir) {
     return pathToFileURL(absolute).href;
 }
 
-function relativeAssetPath(filePath, baseDir) {
+function relativeFilePath(filePath, baseDir) {
     const target = baseDir ? path.relative(baseDir, filePath) : filePath;
-    return target.split(path.sep).join('/').replace(/ /g, '%20');
+    return target.split(path.sep).join('/');
 }
 
-module.exports = { resolveAsset, relativeAssetPath };
+function relativeAssetPath(filePath, baseDir) {
+    return relativeFilePath(filePath, baseDir).replace(/ /g, '%20');
+}
+
+module.exports = { resolveAsset, relativeAssetPath, relativeFilePath };

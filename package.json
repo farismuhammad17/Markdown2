@@ -1,6 +1,6 @@
 {
     "name": "markdown2",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "author": "Faris Muhammad",
     "description": "A convenient Markdown PDF editor with live preview.",
     "keywords": [
@@ -28,7 +28,7 @@
         "dist": "electron-builder --publish never"
     },
     "devDependencies": {
-        "electron": "^45.4.1",
+        "electron": "^45.8.2",
         "electron-builder": "^26.18.0"
     },
     "allowScripts": {
@@ -48,7 +48,10 @@
             "examples/**/*",
             "package.json",
             "fonts/**/*",
-            "assets/**/*"
+            "assets/**/*",
+            "!node_modules/@napi-rs/**",
+            "!node_modules/pdfjs-dist/{legacy,web,types,image_decoders}/**",
+            "!node_modules/pdfjs-dist/**/*.map"
         ],
         "fileAssociations": [
             {
@@ -87,6 +90,7 @@
         "electron-updater": "^6.8.9",
         "katex": "^0.16.22",
         "monaco-editor": "^0.58.0",
-        "pdf-lib": "^1.17.1"
+        "pdf-lib": "^1.17.1",
+        "pdfjs-dist": "^6.5.438"
     }
 }

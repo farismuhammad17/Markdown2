@@ -81,6 +81,7 @@ const SNIPPETS = [
     ['begin{align}', '\\begin{align}\n\t${1:a} &= ${2:b} \\\\\n\t${3:c} &= ${4:d}\n\\end{align}', 'Numbered aligned equations'],
     ['begin{gather}', '\\begin{gather}\n\t${1:a = b} \\\\\n\t${2:c = d}\n\\end{gather}', 'Centred equations'],
     ['newpage', '\\newpage', 'Page break'],
+    ['pdf', '\\pdf[file="${1:file.pdf}", pages=${2:1}]', 'Pages of a PDF file'],
     ['toc', '\\toc', 'Table of contents'],
     ['maketitle', '\\maketitle', 'Title block from frontmatter'],
     ['references', '\\references', 'Reference list']

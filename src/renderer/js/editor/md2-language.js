@@ -58,6 +58,7 @@ const LANGUAGE = {
             [/^\s*\$\$(?!.*\$\$).*$/, { token: 'number', next: '@displayMath' }],
             [/^\s*\\begin\{(equation|align|gather|multline|flalign|alignat)\*?\}.*$/, { token: 'number', next: '@environment' }],
             [/^\s*\\(newpage|pagebreak|clearpage|toc|tableofcontents|maketitle|references|printbibliography)\s*$/, 'keyword'],
+            [/^\s*\\pdf\s*\[.*\]\s*$/, 'keyword'],
             [/^\s*\[\^[^\]]+\]:/, 'string.escape'],
             [/^:::.*$/, 'keyword'],
             [/^\s*\+\+\+\s*$/, 'keyword'],

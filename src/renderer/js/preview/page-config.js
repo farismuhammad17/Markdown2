@@ -57,6 +57,17 @@ function createPageElement(documentConfig, pageNumber) {
     return page;
 }
 
+function isPdfPage(node) {
+    return node instanceof Element && node.classList.contains('md2-pdf-page');
+}
+
+function turnIntoPdfPage(page, node) {
+    page.classList.add('pdf-page');
+    page.style.setProperty('--pdf-width', `${node.dataset.width}px`);
+    page.style.setProperty('--pdf-height', `${node.dataset.height}px`);
+    page.appendChild(node);
+}
+
 const SAFE_HREF = /^(https?:|mailto:|#)/i;
 const BAND_FIELD = /\\(pages|page|title|author|date|section)\b|\{(n|page|total|pages|title|author|date|section)\}/g;
 const FIELD_ALIASES = { n: 'page', total: 'pages' };
@@ -124,6 +135,7 @@ function decoratePages(pages, documentConfig) {
         const cfg = pageConfig(documentConfig, number);
         const heading = page.querySelector('h1:not(.md2-toc-title), h2:not(.md2-toc-title)');
         if (heading) section = heading.textContent.trim();
+        if (page.classList.contains('pdf-page')) return;
 
         const values = {
             page: first + index,
@@ -153,4 +165,4 @@ function updatePrintPageSize(width, height) {
     styleTag.textContent = `@media print { @page { size: ${width} ${height}; margin: 0; } }`;
 }
 
-module.exports = { createPageElement, decoratePages, updatePrintPageSize, firstPageNumber };
+module.exports = { createPageElement, isPdfPage, turnIntoPdfPage, decoratePages, updatePrintPageSize, firstPageNumber };

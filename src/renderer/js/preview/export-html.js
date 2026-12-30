@@ -40,7 +40,13 @@ body { margin: 0; padding: 32px 0; background: #2b2b2b; display: flex; flex-dire
 @media print { body { padding: 0; background: #fff; display: block; } }
 `;
 
-function inlineImage(src) {
+async function inlineBlob(src) {
+    const blob = await (await fetch(src)).blob();
+    return `data:${blob.type};base64,${Buffer.from(await blob.arrayBuffer()).toString('base64')}`;
+}
+
+async function inlineImage(src) {
+    if (src.startsWith('blob:')) return inlineBlob(src);
     if (!src.startsWith('file:')) return src;
     try {
         const filePath = fileURLToPath(src);
@@ -94,11 +100,11 @@ function fontCss(pagesHtml) {
     return css;
 }
 
-function buildStandaloneHtml(pagesHtml, title) {
+async function buildStandaloneHtml(pagesHtml, title) {
     const template = document.createElement('template');
     template.innerHTML = pagesHtml;
     for (const img of template.content.querySelectorAll('img')) {
-        img.setAttribute('src', inlineImage(img.getAttribute('src') || ''));
+        img.setAttribute('src', await inlineImage(img.getAttribute('src') || ''));
     }
 
     const pageCss = fs.readFileSync(path.join(STYLES_DIR, 'page.css'), 'utf-8');

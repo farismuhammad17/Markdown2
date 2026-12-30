@@ -21,7 +21,8 @@ const { renderDirective } = require('./directives');
 const { renderMath, prepareDisplayMath } = require('./math');
 const { flag } = require('./context');
 const { documentDate } = require('./frontmatter');
-const { escapeHtml, parseAttributes, cssLength } = require('../util/html');
+const { parsePdfCommand } = require('./pdf-command');
+const { escapeHtml, parseAttributes, cssLength, errorBox } = require('../util/html');
 
 const ALIGN_CODES = { C: 'center', R: 'right' };
 const ALIGNMENTS = new Set(['left', 'center', 'right']);
@@ -31,6 +32,7 @@ const PATTERNS = {
     blank: /^\s*$/,
     pageBreak: /^\s*\\(newpage|pagebreak|clearpage)\s*$/,
     command: /^\s*\\(toc|tableofcontents|references|printbibliography|maketitle)\s*$/,
+    pdf: /^\s*\\pdf\s*\[(.*)\]\s*$/,
     fence: /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/,
     directive: /^:::\s*([\w-]+)\s*(.*)$/,
     directiveEnd: /^:::\s*$/,
@@ -48,6 +50,8 @@ const PATTERNS = {
     listItem: /^(\s*)([-*+]|\d+[.)])\s+(.*)$/,
     taskItem: /^\[([ xX])\]\s+(.*)$/
 };
+
+const NESTED_PDF_ERROR = errorBox('\\pdf adds whole pages, so it cannot be used inside another block');
 
 function indentWidth(whitespace) {
     return whitespace.replace(/\t/g, '    ').length;
@@ -193,6 +197,17 @@ const BLOCK_READERS = [
             if (command === 'maketitle') return { block: { html: titleBlock(ctx) }, next: i + 1 };
             const special = command === 'toc' || command === 'tableofcontents' ? 'toc' : 'references';
             return { block: { special }, next: i + 1 };
+        }
+    },
+    {
+        name: 'pdf',
+        test: (lines, i) => lines[i].match(PATTERNS.pdf),
+        read: (lines, i, match, ctx) => {
+            try {
+                return { block: { pdf: parsePdfCommand(match[1], ctx.baseDir) }, next: i + 1 };
+            } catch (err) {
+                return { block: { html: errorBox(`\\pdf: ${err.message}`) }, next: i + 1 };
+            }
         }
     },
     {
@@ -472,8 +487,7 @@ function parseBlocks(lines, ctx) {
 
 function renderBlocksToHtml(lines, ctx) {
     return parseBlocks(lines, ctx)
-        .filter(block => block.html)
-        .map(block => block.html)
+        .map(block => (block.pdf ? NESTED_PDF_ERROR : block.html || ''))
         .join('');
 }
 

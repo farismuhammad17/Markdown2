@@ -19,7 +19,7 @@ limitations under the License.
 const { renderChart } = require('../charts/chart');
 const { renderPlot } = require('../charts/plot');
 const { renderInline } = require('./inline');
-const { escapeHtml, cssLength } = require('../util/html');
+const { escapeHtml, cssLength, errorBox } = require('../util/html');
 
 const CALLOUTS = new Set(['note', 'tip', 'warning', 'important']);
 const ALIGN_BLOCKS = new Set(['left', 'center', 'right', 'justify']);
@@ -37,7 +37,7 @@ function cachedChart(render, name, args, body) {
 }
 
 function errorBlock(message) {
-    return `<div class="md2-error">${escapeHtml(message)}</div>`;
+    return errorBox(message);
 }
 
 function splitColumns(lines) {

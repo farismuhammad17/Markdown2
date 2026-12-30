@@ -52,4 +52,10 @@ function cssLength(value) {
     return null;
 }
 
-module.exports = { escapeHtml, parseAttributes, cssLength };
+function errorBox(message, { inline = false, detail = '' } = {}) {
+    const tag = inline ? 'span' : 'div';
+    const detailHtml = detail ? `<${tag} class="md2-error-detail">${escapeHtml(detail)}</${tag}>` : '';
+    return `<${tag} class="md2-error${inline ? ' inline' : ''}" title="${escapeHtml(message)}">${escapeHtml(message)}${detailHtml}</${tag}>`;
+}
+
+module.exports = { escapeHtml, parseAttributes, cssLength, errorBox };

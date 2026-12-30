@@ -16,8 +16,13 @@ limitations under the License.
 ----------------------------------------------------------------------
 */
 
+const path = require('path');
+const { fileURLToPath } = require('url');
+
 const { Paginator, PAGE_BREAK } = require('./paginate');
 const { createPageElement, decoratePages, updatePrintPageSize, firstPageNumber } = require('./page-config');
+const { PdfPages } = require('./pdf-pages');
+const { errorBox } = require('../util/html');
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 const IMAGE_TIMEOUT_MS = 3000;
@@ -38,6 +43,31 @@ function waitForImages(nodes) {
 
     const timeout = new Promise(resolve => setTimeout(resolve, IMAGE_TIMEOUT_MS));
     return Promise.race([Promise.all(pending), timeout]);
+}
+
+function imageProblem(img) {
+    const src = img.getAttribute('src') || '';
+    if (!src.startsWith('file:')) return `Image: could not load "${src}"`;
+    let file = src;
+    try {
+        file = fileURLToPath(src);
+    } catch {
+        file = src;
+    }
+    return `Image: could not find "${path.basename(file)}"`;
+}
+
+// Swaps images that failed to load for an error box, before the page is laid out.
+function markBrokenImages(nodes) {
+    for (const node of nodes) {
+        if (!(node instanceof Element)) continue;
+        for (const img of node.querySelectorAll('img:not(.md2-pdf-page img)')) {
+            if (!img.complete || img.naturalWidth > 0) continue;
+            const holder = document.createElement('div');
+            holder.innerHTML = errorBox(imageProblem(img), { inline: img.classList.contains('md2-inline-image') });
+            img.replaceWith(holder.firstChild);
+        }
+    }
 }
 
 function yieldToInput() {
@@ -67,6 +97,8 @@ class Preview {
         this.listeners = new Set();
         this.nodeCache = new Map();
         this.layout = { keys: [], configKey: null, footnotes: {}, complete: false };
+        this.pdf = new PdfPages(container);
+        this.rendering = Promise.resolve();
         this.fontsReady = preloadFonts();
         this.host = document.createElement('div');
         this.host.className = 'page-host';
@@ -179,9 +211,15 @@ class Preview {
         return { page, block };
     }
 
-    async render(documentModel) {
+    render(documentModel) {
+        const rendering = this.renderModel(documentModel);
+        this.rendering = rendering.catch(() => {});
+        return rendering;
+    }
+
+    async renderModel(documentModel) {
         const token = ++this.renderToken;
-        await this.fontsReady;
+        await Promise.all([this.fontsReady, this.pdf.expand(documentModel)]);
         if (token !== this.renderToken) return false;
 
         const { config, blocks } = documentModel;
@@ -207,6 +245,7 @@ class Preview {
 
         await waitForImages(items);
         if (token !== this.renderToken) return false;
+        markBrokenImages(items);
 
         this.layout = { keys, configKey, footnotes, complete: false };
         const finished = await this.paginateFrom(plan, items, config, footnotes, token);
@@ -302,6 +341,7 @@ class Preview {
         else this.container.appendChild(frame);
 
         frame.appendChild(page);
+        page.querySelectorAll('.md2-pdf-page').forEach(holder => this.pdf.attach(holder));
         this.sizeFrame(frame, this.effectiveZoom);
     }
 
@@ -311,6 +351,7 @@ class Preview {
         decoratePages(pages, config);
         this.fillTableOfContents(firstPageNumber(config));
         this.pageCount = pages.length;
+        this.pdf.prune(this.pdfHolders());
         this.applyZoom();
     }
 
@@ -322,8 +363,7 @@ class Preview {
         }
     }
 
-    fitScale() {
-        const page = this.container.querySelector('.page');
+    fitScale(page = this.container.querySelector('.page')) {
         if (!page) return 1;
 
         const style = getComputedStyle(this.container);
@@ -338,6 +378,11 @@ class Preview {
 
     sizeFrame(frame, zoom) {
         const page = frame.firstElementChild;
+        if (page.classList.contains('pdf-page')) {
+            // Merged pages can be wider than the document, so each one is fitted on its own.
+            if (this.zoomMode === 'fit') zoom = this.fitScale(page);
+            frame.style.setProperty('--page-zoom', zoom.toFixed(4));
+        }
         frame.style.width = `${page.offsetWidth * zoom}px`;
         frame.style.height = `${page.offsetHeight * zoom}px`;
     }
@@ -385,6 +430,37 @@ class Preview {
         event.preventDefault();
         if (event.deltaY < 0) this.zoomIn();
         else if (event.deltaY > 0) this.zoomOut();
+    }
+
+    pdfHolders() {
+        return Array.from(this.container.querySelectorAll('.md2-pdf-page'));
+    }
+
+    // Draws merged pages that have not been scrolled to yet, for printing and exporting.
+    async drawPdfPages(files = null) {
+        await this.rendering;
+        await this.pdf.fillAll(this.pdfHolders().filter(holder => !files || files.includes(holder.dataset.file)));
+    }
+
+    async pdfPageList() {
+        await this.rendering;
+        const pages = this.frames().map(frame => frame.firstElementChild);
+        const merged = pages.flatMap((page, index) => {
+            const holder = page.querySelector(':scope > .md2-pdf-page');
+            return holder ? [{ index, file: holder.dataset.file, number: Number(holder.dataset.page) }] : [];
+        });
+        return { pageCount: pages.length, pages: merged };
+    }
+
+    // Leaves out merged pages while printing to PDF, except those of files that are kept as images.
+    hidePdfPages(exceptFiles = []) {
+        for (const holder of this.pdfHolders()) {
+            holder.classList.toggle('replaced', !exceptFiles.includes(holder.dataset.file));
+        }
+    }
+
+    showPdfPages() {
+        this.pdfHolders().forEach(holder => holder.classList.remove('replaced'));
     }
 
     pagesHtml() {

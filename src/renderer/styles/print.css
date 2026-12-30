@@ -48,6 +48,15 @@ limitations under the License.
         break-inside: avoid;
     }
 
+    .page.pdf-page {
+        width: var(--page-width);
+        height: var(--page-height);
+    }
+
+    .page .md2-pdf-page.replaced {
+        display: none;
+    }
+
     .page:not(:last-child),
     .page-frame:not(:last-child) {
         page-break-after: always;

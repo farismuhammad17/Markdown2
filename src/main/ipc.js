@@ -79,6 +79,16 @@ function registerIpcHandlers(win, documentManager) {
         return fs.readFileSync(result.filePaths[0], 'utf-8');
     });
 
+    ipcMain.handle('dialog:pick-pdf', async () => {
+        const result = await dialog.showOpenDialog(win, {
+            title: 'Insert PDF Pages',
+            defaultPath: documentManager.directory || undefined,
+            filters: [{ name: 'PDF Documents', extensions: ['pdf'] }],
+            properties: ['openFile']
+        });
+        return result.canceled ? null : result.filePaths[0];
+    });
+
     ipcMain.handle('dialog:pick-image', async () => {
         const result = await dialog.showOpenDialog(win, {
             title: 'Insert Image',

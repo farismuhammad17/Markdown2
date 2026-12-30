@@ -97,6 +97,7 @@ function buildMenu(win, documentManager) {
                 item('References List', null, 'insert:references'),
                 { type: 'separator' },
                 item('Image...', null, 'insert:image'),
+                item('PDF Pages...', null, 'insert:pdf'),
                 item('Table', null, 'insert:table'),
                 item('Chart', null, 'insert:chart'),
                 item('Function Plot', null, 'insert:plot'),

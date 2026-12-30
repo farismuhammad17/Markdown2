@@ -17,7 +17,7 @@ limitations under the License.
 */
 
 const { ipcRenderer } = require('electron');
-const { relativeAssetPath } = require('../util/assets');
+const { relativeAssetPath, relativeFilePath } = require('../util/assets');
 
 const SNIPPETS = {
     table: '| ${1:Column 1} | ${2:Column 2} | ${3:Column 3} |\n|:---|:---:|---:|\n| ${4} | ${5} | ${6} |\n: ${7:Caption}',
@@ -131,6 +131,11 @@ function createEditorCommands(editor, getBaseDir) {
         if (target) insertBlockSnippet(editor, imageMarkdown(target, getBaseDir()));
     }
 
+    async function insertPdf() {
+        const target = await ipcRenderer.invoke('dialog:pick-pdf');
+        if (target) insertBlockSnippet(editor, escapeSnippet(`\\pdf[file="${relativeFilePath(target, getBaseDir())}"]`));
+    }
+
     async function addBibliography() {
         const content = await ipcRenderer.invoke('dialog:pick-bibliography');
         if (!content) return;
@@ -154,6 +159,7 @@ function createEditorCommands(editor, getBaseDir) {
         'edit:find': () => runEditorAction('actions.find'),
         'edit:replace': () => runEditorAction('editor.action.startFindReplaceAction'),
         'insert:image': () => insertImage(),
+        'insert:pdf': insertPdf,
         'insert:table': () => insertBlockSnippet(editor, SNIPPETS.table),
         'insert:chart': () => insertBlockSnippet(editor, SNIPPETS.chart),
         'insert:plot': () => insertBlockSnippet(editor, SNIPPETS.plot),

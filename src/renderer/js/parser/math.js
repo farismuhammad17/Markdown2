@@ -16,7 +16,7 @@ limitations under the License.
 ----------------------------------------------------------------------
 */
 
-const { escapeHtml } = require('../util/html');
+const { errorBox } = require('../util/html');
 
 let katex = null;
 try {
@@ -34,23 +34,28 @@ const LABEL = /\\label\{([^}]+)\}/;
 
 function renderMath(tex, { display = false, macros = {}, macroKey = '' } = {}) {
     if (!katex) {
-        return `<code class="md2-math-missing" title="Run npm install to enable maths">${escapeHtml(tex)}</code>`;
+        return errorBox('Maths needs KaTeX: run "npm install"', { inline: !display, detail: display ? tex : '' });
     }
 
     const cacheable = !DEFINES_MACROS.test(tex);
     const key = `${display ? 'D' : 'I'}${macroKey}\u0001${tex}`;
     if (cacheable && cache.has(key)) return cache.get(key);
 
-    const html = katex.renderToString(tex, {
-        displayMode: display,
-        throwOnError: false,
-        errorColor: '#cc0000',
-        macros,
-        globalGroup: true,
-        strict: 'ignore',
-        trust: false,
-        output: 'html'
-    });
+    let html;
+    try {
+        html = katex.renderToString(tex, {
+            displayMode: display,
+            throwOnError: true,
+            macros,
+            globalGroup: true,
+            strict: 'ignore',
+            trust: false,
+            output: 'html'
+        });
+    } catch (err) {
+        const reason = err.rawMessage || String(err.message).replace(/^KaTeX parse error:\s*/, '');
+        html = errorBox(`Maths: ${reason}`, { inline: !display, detail: tex.trim() });
+    }
 
     if (cacheable) {
         if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);

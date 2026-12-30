@@ -29,6 +29,7 @@ const { Preview } = require('./preview/preview');
 const { buildStandaloneHtml } = require('./preview/export-html');
 const { StatusBar } = require('./ui/status-bar');
 const { DEFAULT_DOCUMENT } = require('./default-document');
+const { errorBox } = require('./util/html');
 
 const RENDER_DELAY_MS = 40;
 const CURSOR_SYNC_DELAY_MS = 60;
@@ -218,12 +219,24 @@ async function start() {
         return model.getValue();
     });
 
-    respond('export:get-html', () => {
+    respond('export:get-html', async () => {
+        await preview.drawPdfPages();
         const { title } = documentMetadata(preview.config, state.filePath);
         return buildStandaloneHtml(preview.pagesHtml(), title);
     });
 
     respond('export:get-metadata', () => documentMetadata(preview.config, state.filePath));
+
+    respond('export:get-pdf-pages', () => preview.pdfPageList());
+
+    respond('export:prepare-pdf', async imageFiles => {
+        await preview.drawPdfPages(imageFiles);
+        preview.hidePdfPages(imageFiles);
+    });
+
+    respond('export:finish-pdf', () => preview.showPdfPages());
+
+    respond('export:prepare-print', () => preview.drawPdfPages());
 
     let lastEdit = 0;
     editor.onDidChangeModelContent(() => {
@@ -251,5 +264,5 @@ async function start() {
 
 start().catch(err => {
     console.error(err);
-    document.getElementById('preview-pane').textContent = `Markdown2 failed to start: ${err.message}`;
+    document.getElementById('preview-pane').innerHTML = errorBox(`Markdown2 failed to start: ${err.message}`);
 });

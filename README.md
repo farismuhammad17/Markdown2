@@ -13,6 +13,7 @@ A Markdown PDF editor with live preview. This application allows you to write Ma
 - Headers and footers with page numbers, links, title, author, date and current section
 - Paragraphs, lists, tables and code continue across page breaks
 - Export to PDF (Ctrl+E) with bookmarks, clickable links and title/author metadata, or standalone HTML (Ctrl+Shift+E), and print (Ctrl+P)
+- Merge other PDFs, or selected pages of them, anywhere in the document
 - Images, tables, charts, function plots, code blocks, callouts, columns and page breaks
 - Paste or drag images straight into the editor
 - Works fully offline: Latin Modern (Computer Modern) fonts are bundled
@@ -184,6 +185,22 @@ C![Alt text](images/photo.png "Caption"){width=50% #fig:photo}
 - Paths are relative to the saved document; wrap paths with spaces in `<...>`, e.g. `![x](<my photo.png>)`.
 - Images with a caption or label are numbered ("Figure 1: ...").
 - You can paste an image (Ctrl+V) or drag one into the editor; it is saved to an `assets` folder next to the document.
+
+### PDF pages
+
+Merge another PDF into the document, or only some of its pages, by writing on a line of its own:
+
+```
+\pdf[file="appendix.pdf"]
+\pdf[file="reports/2025 results.pdf", pages=1, 2, 5-8]
+\pdf[file="/home/ada/scans/form.pdf", pages=3-]
+```
+
+- `file` is absolute, or relative to the saved document. **Insert > PDF Pages** picks a file for you.
+- `pages` is optional; without it every page is added. Pages appear in the order you list them: `5-8` is a range, `3-` runs to the last page and `4-1` is reversed.
+- Each page takes up a whole page and keeps its own size. It counts towards page numbers but gets no header or footer.
+- In exported PDFs the original pages are merged in, so their text stays selectable. Print and HTML export use images of the pages, as does PDF export for files with copy protection. Files that need a password to open cannot be added.
+- `\pdf` cannot be used inside another block, such as a callout or columns.
 
 ### Tables
 
@@ -365,6 +382,7 @@ src/
         menu.js          application menu
         document.js      open / save / unsaved-changes handling
         export.js        PDF, HTML and print
+        merge-pdf.js     merging \pdf pages into the exported PDF
         ipc.js           image and dialog handlers
         updater.js       automatic updates from GitHub releases
         proofing.js      custom dictionary and grammar checks
@@ -377,7 +395,7 @@ src/
             editor/      Monaco loading, md2 language, completions, maths preview, spelling, commands
             parser/      frontmatter, blocks, inline, maths, BibTeX, citations, cross-references
             charts/      SVG charts, function plots, expression parser
-            preview/     pagination, headers/footers, zoom, HTML export
+            preview/     pagination, merged PDF pages, headers/footers, zoom, HTML export
             ui/          status bar
             util/        shared helpers
 assets/                  app icons and the spelling dictionary
@@ -389,9 +407,18 @@ examples/
 
 ## Development
 
+Needs Node.js 22.12 or newer (releases are built with 24).
+
 ```
 npm install
 npm start
+```
+
+On Ubuntu 24.04 and newer, if the app stops with an error about the SUID sandbox helper, run this once after each Electron install or update:
+
+```
+sudo chown root:root node_modules/electron/dist/chrome-sandbox
+sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 ```
 
 ## Releasing
